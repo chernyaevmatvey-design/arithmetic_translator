@@ -1,12 +1,16 @@
 #include <gtest/gtest.h>
 #include "calculator.h"
-#include "tokenizer.h"
 #include "infix_to_postfix.h"
+#include "syntax_checker.h"
+#include "tokenizer.h"
 
 namespace {
     double eval(const std::string& expr) {
         Tokenizer t(expr);
-        InfixToPostfix conv(t.getTokens());
+        auto tokens = t.getTokens();
+        SyntaxChecker checker(tokens);
+        checker.check();
+        InfixToPostfix conv(tokens);
         Calculator calc(conv.getPostfix());
         return calc.getResult();
     }
