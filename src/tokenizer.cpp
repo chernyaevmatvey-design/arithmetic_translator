@@ -1,93 +1,121 @@
 #include "tokenizer.h"
-#include <stdexcept>
-#include <cctype>
 #include <charconv>
+#include <stdexcept>
+#include <string>
 
-Tokenizer::Tokenizer(const std::string& expr) : expression(expr), pos(0) {
-    tokenize();
-}
+Tokenizer::Tokenizer(const std::string& expr)
+    : expression(expr), pos(0), state(LexerState::START)
+{
+    expression += ' ';
 
-void Tokenizer::tokenize() {
+    std::string numBuf;
+
     while (pos < expression.size()) {
-        skipSpaces();
-        if (pos >= expression.size()) break;
-
         char c = expression[pos];
+        LexerState oldState = state;
 
-        if (std::isdigit(c) || c == '.') {
-            tokens.push_back(readNumber());
+        switch (state) {
+        case LexerState::START:
+            if (isDigit(c)) {
+                numBuf.clear();
+                numBuf += c;
+                state = LexerState::INT;
+                pos++;
+            }
+            else if (isDelimiter(c)) {
+                if (isOperator(c)) {
+                    switch (c) {
+                    case '+': tokens.emplace_back(TokenType::Plus); break;
+                    case '-': tokens.emplace_back(TokenType::Minus); break;
+                    case '*': tokens.emplace_back(TokenType::Mult); break;
+                    case '/': tokens.emplace_back(TokenType::Div); break;
+                    case '^': tokens.emplace_back(TokenType::Pow); break;
+                    case '(': tokens.emplace_back(TokenType::LParen); break;
+                    case ')': tokens.emplace_back(TokenType::RParen); break;
+                    }
+                }
+                pos++;
+            }
+            else {
+                state = LexerState::ERROR;
+            }
+            break;
+
+        case LexerState::INT:
+            if (isDigit(c)) {
+                numBuf += c;
+                pos++;
+            }
+            else if (c == '.') {
+                numBuf += c;
+                state = LexerState::FRAC_START;
+                pos++;
+            }
+            else if (isDelimiter(c)) {
+                flushNumber(numBuf);
+                numBuf.clear();
+                state = LexerState::START;
+            }
+            else {
+                state = LexerState::ERROR;
+            }
+            break;
+
+        case LexerState::FRAC_START:
+            if (isDigit(c)) {
+                numBuf += c;
+                state = LexerState::FRAC;
+                pos++;
+            }
+            else {
+                state = LexerState::ERROR;
+            }
+            break;
+
+        case LexerState::FRAC:
+            if (isDigit(c)) {
+                numBuf += c;
+                pos++;
+            }
+            else if (c == '.') {
+                state = LexerState::ERROR;
+            }
+            else if (isDelimiter(c)) {
+                flushNumber(numBuf);
+                numBuf.clear();
+                state = LexerState::START;
+            }
+            else {
+                state = LexerState::ERROR;
+            }
+            break;
+
+        case LexerState::ERROR:
+            throw std::runtime_error("Invalid character: " + std::string(1, c));
         }
-        else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^' || c == '(' || c == ')') {
-            tokens.push_back(readOperator());
-        }
-        else {
+
+        if (state == oldState && pos < expression.size() &&
+            (state == LexerState::ERROR)) {
             throw std::runtime_error("Invalid character: " + std::string(1, c));
         }
     }
-}
 
-void Tokenizer::skipSpaces() {
-    while (pos < expression.size() && std::isspace(expression[pos])) {
-        pos++;
+    if (state == LexerState::INT || state == LexerState::FRAC) {
+        flushNumber(numBuf);
+        state = LexerState::START;
+    }
+    else if (state == LexerState::FRAC_START) {
+        throw std::runtime_error("Invalid number: trailing dot");
     }
 }
 
-Token Tokenizer::readNumber() {
-    std::string numStr;
-    bool hasDot = false;
-
-    while (pos < expression.size() && (std::isdigit(expression[pos]) || expression[pos] == '.')) {
-        if (expression[pos] == '.') {
-            if (hasDot) {
-                throw std::runtime_error("Invalid number: multiple dots");
-            }
-            hasDot = true;
-        }
-        numStr += expression[pos];
-        pos++;
-    }
-
+void Tokenizer::flushNumber(const std::string& buf) {
     double value = 0.0;
-    auto result = std::from_chars(numStr.data(), numStr.data() + numStr.size(), value);
-
-    if (result.ec != std::errc()) {
-        throw std::runtime_error("Invalid number: " + numStr);
+    auto res = std::from_chars(buf.data(), buf.data() + buf.size(), value);
+    if (res.ec != std::errc()) {
+        throw std::runtime_error("Invalid number: " + buf);
     }
-
-    return Token(value);
-}
-
-Token Tokenizer::readOperator() {
-    char c = expression[pos];
-    pos++;
-
-    if (c == '+') return Token(TokenType::Plus);
-    if (c == '*') return Token(TokenType::Mult);
-    if (c == '/') return Token(TokenType::Div);
-    if (c == '^') return Token(TokenType::Pow);
-    if (c == '(') return Token(TokenType::LParen);
-    if (c == ')') return Token(TokenType::RParen);
-
-    if (c == '-') {
-        if (tokens.empty()) {
-            return Token(TokenType::UnarMinus);
-        }
-
-        TokenType prevType = tokens.back().type;
-        if (prevType == TokenType::Plus ||
-            prevType == TokenType::Minus ||
-            prevType == TokenType::Mult ||
-            prevType == TokenType::Div ||
-            prevType == TokenType::Pow ||
-            prevType == TokenType::UnarMinus ||
-            prevType == TokenType::LParen) {
-            return Token(TokenType::UnarMinus);
-        }
-
-        return Token(TokenType::Minus);
-    }
-
-    throw std::runtime_error("Unknown operator");
+    tokens.emplace_back(value);
 }
 
 const std::vector<Token>& Tokenizer::getTokens() const {

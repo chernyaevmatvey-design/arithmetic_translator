@@ -32,7 +32,7 @@ TEST(TokenizerTest, UnaryMinusAtStart) {
     Tokenizer t("-5");
     auto tokens = t.getTokens();
     ASSERT_EQ(tokens.size(), 2);
-    EXPECT_EQ(tokens[0].type, TokenType::UnarMinus);
+    EXPECT_EQ(tokens[0].type, TokenType::Minus);
     EXPECT_EQ(tokens[1].type, TokenType::Number);
     EXPECT_DOUBLE_EQ(tokens[1].value, 5.0);
 }
@@ -42,7 +42,7 @@ TEST(TokenizerTest, UnaryMinusAfterParen) {
     auto tokens = t.getTokens();
     ASSERT_EQ(tokens.size(), 4);
     EXPECT_EQ(tokens[0].type, TokenType::LParen);
-    EXPECT_EQ(tokens[1].type, TokenType::UnarMinus);
+    EXPECT_EQ(tokens[1].type, TokenType::Minus);
     EXPECT_EQ(tokens[2].type, TokenType::Number);
     EXPECT_EQ(tokens[3].type, TokenType::RParen);
 }

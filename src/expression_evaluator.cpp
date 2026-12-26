@@ -6,7 +6,7 @@
 
 double ExpressionEvaluator::evaluate(const std::string& expression) {
     Tokenizer tokenizer(expression);
-    const auto& tokens = tokenizer.getTokens();
+    auto tokens = tokenizer.getTokens();
 
     SyntaxChecker checker(tokens);
     checker.check();
